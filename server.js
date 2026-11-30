@@ -271,7 +271,7 @@ function createApp(deps = {}) {
       rpc: HSK_RPC,
       contract: HSK_CONTRACT || null,
       hsk_usd_rate: rate,
-      pricing_note: `USD prices are converted at 1 HSK = ${rate} USD; adjust HSK_USD_RATE to track the market.`
+      pricing_note: `USD prices are converted at 1 HSK = ${rate} USD; adjust HSK_USD_RATE to track the market.`,
       how_to_pay: 'Send pay(nonce, keccak256(endpointPath)) with the required amount, then retry with header X-HSK-PAYMENT: <txHash>',
       endpoints_bound: '/api/crypto/price, /api/crypto/market, /api/crypto/address, /api/security/token',
     });
