@@ -1,27 +1,27 @@
 name: keepalive
 
-# Render 免费实例 15 分钟无请求会休眠，休眠后第一次请求要 30~60 秒。
-# x402 目录的监控等不了这么久，会把服务判成「没有有效的 402」。
-# 这里每 10 分钟打一次，保持实例常热。
+# GitHub 对低活跃仓库的 cron 有强节流：写 */10 实际几小时才跑一次。
+# 实测记录：11-29 23:11 → 11-30 04:17，中间空了 5 小时，Render 早就休眠了。
+# 所以改成「每 6 小时起一个长作业，作业内部每 10 分钟 ping 一次」，
+# 一个作业持续 5 小时 40 分，覆盖约 95% 的时间。
+# 仓库是公开的，Actions 分钟数不限。
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '0 */6 * * *'
   workflow_dispatch:
 
 jobs:
-  ping:
+  warm:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
-      - name: Warm the API
+      - name: Ping every 10 minutes
         run: |
-          set +e
-          echo "== health =="
-          curl -sS --max-time 90 -o /dev/null -w "health %{http_code} in %{time_total}s\n" \
-            https://api.pixshrinks.com/health
-          echo "== paid route (expect 402) =="
-          curl -sS --max-time 90 -o /dev/null -w "paid %{http_code} in %{time_total}s\n" \
-            https://api.pixshrinks.com/api/crypto/market
-          echo "== status =="
-          curl -sS --max-time 90 -o /dev/null -w "status %{http_code} in %{time_total}s\n" \
-            https://api.pixshrinks.com/api/hsk/status
+          for i in $(seq 1 34); do
+            t=$(date -u +%H:%M:%S)
+            h=$(curl -sS --max-time 90 -o /dev/null -w "%{http_code} %{time_total}s" https://api.pixshrinks.com/health || echo "fail")
+            p=$(curl -sS --max-time 90 -o /dev/null -w "%{http_code} %{time_total}s" https://api.pixshrinks.com/api/crypto/market || echo "fail")
+            echo "$t health=$h market=$p"
+            if [ "$i" -lt 34 ]; then sleep 600; fi
+          done
